@@ -2,8 +2,9 @@ from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
-    # Hard-coded primary backend URL — this is the single well-known entry point
-    PRIMARY_BACKEND_URL: str = "http://localhost:8001"
+    # The single well-known entry point for the NodeCom network.
+    # All nodes contact this to discover the current controller URL.
+    PRIMARY_BACKEND_URL: str = "https://nodecomnetwork.dinolab001.dpdns.org"
     # The node's own public URL (set via env or auto-detected)
     NODE_URL: str = "http://localhost:9000"
     # Port for the node's internal FastAPI HTTP server
