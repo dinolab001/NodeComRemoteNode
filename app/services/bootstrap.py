@@ -13,7 +13,7 @@ from app.core.state import state
 
 def get_controller_url() -> str:
     """Fetch the active Controller URL from the Primary Backend."""
-    resp = httpx.get(f"{settings.PRIMARY_BACKEND_URL}/api/network", timeout=10)
+    resp = httpx.get(f"{settings.PRIMARY_BACKEND_URL}/api/network/", timeout=10, follow_redirects=True)
     resp.raise_for_status()
     data = resp.json()
     url = data.get("controller_url") or data.get("url")
@@ -64,6 +64,7 @@ def register_with_controller(google_auth_token: str, controller_url: str) -> dic
             "dashboard_url": dashboard_url,
         },
         timeout=15,
+        follow_redirects=True,
     )
     resp.raise_for_status()
     return resp.json()
