@@ -33,6 +33,17 @@ def start_threads():
     t_http.start()
     print(f"[Main] HTTP server started on port {settings.HTTP_PORT}")
 
+    # ── Thread 7: Dashboard server (all roles) ────────────────────────────────
+    from app.server.dashboard_server import run_dashboard_server
+    t_dashboard = threading.Thread(
+        target=run_dashboard_server,
+        args=(settings.DASHBOARD_PORT,),
+        daemon=True,
+        name="Thread-Dashboard",
+    )
+    t_dashboard.start()
+    print(f"[Main] Dashboard server started on port {settings.DASHBOARD_PORT}")
+
     # ── Thread 3: UI & Games API (all roles) ──────────────────────────────────
     from app.ui.server import run_ui_server
     t_ui = threading.Thread(

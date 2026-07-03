@@ -4,3 +4,4 @@ httpx
 websockets
 pydantic-settings
 requests
+PyJWT

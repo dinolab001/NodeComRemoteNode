@@ -2,7 +2,7 @@
 Bootstrap service: the first thing the node does on startup.
 Flow:
   1. Ping Primary Backend -> get Controller URL
-  2. POST to Controller /api/nodes/register with Google Auth Token + node URL
+  2. POST to Controller /api/nodes/register with Google Auth Token + node URL + dashboard URL
   3. Receive session_token, role, group_token, and role-specific context
   4. Populate global NodeState
 """
@@ -22,13 +22,46 @@ def get_controller_url() -> str:
     return url
 
 
+def _derive_dashboard_url() -> str:
+    """
+    Resolve the dashboard server URL.
+
+    Priority order:
+      1. settings.DASHBOARD_URL — set explicitly via env var.
+         Used in Google Colab where each port has its own proxy URL:
+           os.environ['DASHBOARD_URL'] = eval_js(f'google.colab.kernel.proxyPort({DASHBOARD_PORT})')
+
+      2. Port-swap from NODE_URL — used locally and on regular servers.
+         e.g. http://192.168.1.10:9000  →  http://192.168.1.10:9004
+
+      3. Fallback: http://localhost:<DASHBOARD_PORT>
+    """
+    # Priority 1: explicit override (Colab / custom deployments)
+    if settings.DASHBOARD_URL:
+        return settings.DASHBOARD_URL
+
+    # Priority 2: derive from NODE_URL by replacing the port
+    base = settings.NODE_URL  # e.g. http://host:9000
+    try:
+        last_colon = base.rfind(":")
+        if last_colon != -1 and base[last_colon + 1:].isdigit():
+            return f"{base[:last_colon]}:{settings.DASHBOARD_PORT}"
+    except Exception:
+        pass
+
+    # Priority 3: localhost fallback
+    return f"http://localhost:{settings.DASHBOARD_PORT}"
+
+
 def register_with_controller(google_auth_token: str, controller_url: str) -> dict:
     """Send auth token + node URL to the Controller and get role assignment."""
+    dashboard_url = _derive_dashboard_url()
     resp = httpx.post(
         f"{controller_url}/api/nodes/register",
         json={
             "google_auth_token": google_auth_token,
             "url_addr": settings.NODE_URL,
+            "dashboard_url": dashboard_url,
         },
         timeout=15,
     )
@@ -50,6 +83,10 @@ def bootstrap(google_auth_token: str):
     result = register_with_controller(google_auth_token, controller_url)
     print(f"[Bootstrap] Assigned role: {result.get('role')}")
 
+    # Store this node's dashboard URL in state
+    dashboard_url = _derive_dashboard_url()
+    state.update(dashboard_url=dashboard_url)
+
     role = result.get("role", "IDLE")
     state.update(
         role=role,
@@ -67,6 +104,9 @@ def bootstrap(google_auth_token: str):
             # Strip refresh token before storing — belt-and-suspenders
             drive_creds.pop("refresh_token", None)
         state.update(drive_credentials=drive_creds)
+
+        # engineer_jwt_secret is pushed via /controller/update-role when the
+        # controller calls notify_idle_nodes — nothing to do here for leader
         print("[Bootstrap] Node is LEADER. Drive credentials loaded (refresh token stripped).")
 
     elif role == "WORKER":

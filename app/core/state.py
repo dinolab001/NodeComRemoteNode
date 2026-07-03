@@ -39,6 +39,10 @@ class NodeState:
         self.score: int = 0
         self.subtasks_completed: int = 0
 
+        # Engineer dashboard auth
+        self.engineer_jwt_secret: Optional[str] = None  # Pushed by controller on task assignment
+        self.dashboard_url: Optional[str] = None         # This node's own dashboard URL
+
     def update(self, **kwargs):
         with self._lock:
             for k, v in kwargs.items():

@@ -46,6 +46,8 @@ def update_role(payload: dict):
     if new_role not in ("LEADER", "WORKER", "IDLE"):
         raise HTTPException(status_code=400, detail="Invalid role")
     updates = {"role": new_role}
+    if "group_id" in payload:
+        updates["group_id"] = payload["group_id"]
     if "group_token" in payload:
         updates["group_token"] = payload["group_token"]
     if "leader_url" in payload:
@@ -54,6 +56,15 @@ def update_role(payload: dict):
         creds = payload["drive_credentials"]
         creds.pop("refresh_token", None)
         updates["drive_credentials"] = creds
+    if "engineer_jwt_secret" in payload:
+        # Only set on leader nodes — used by the dashboard server to verify engineer JWTs
+        updates["engineer_jwt_secret"] = payload["engineer_jwt_secret"]
+    if "task_id" in payload:
+        updates["task_id"] = payload["task_id"]
+    if "github_repo_url" in payload:
+        updates["github_repo_url"] = payload["github_repo_url"]
+    if "global_TCB" in payload:
+        updates["tcb"] = payload["global_TCB"]
     state.update(**updates)
     return {"status": "role_updated", "role": new_role}
 
